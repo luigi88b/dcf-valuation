@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DCF Valuation Tool — Multi-Company</title>
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>DCF Valuation Models</h1>
+    <p class="subtitle">Dashboard comparativo — Valutazione aziende quotate</p>
+    <nav id="tabs">
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="model">Modello DCF</button>
+      <button class="tab" data-tab="comparables">Comparables</button>
+      <button class="tab tab-accent" data-tab="recommendations">Analisi &amp; Raccomandazioni</button>
+    </nav>
+  </header>
+
+  <!-- ═══════════ DASHBOARD VIEW ═══════════ -->
+  <section id="dashboard" class="view active">
+    <div class="toolbar">
+      <button id="btnAddCompany" class="btn btn-primary">+ Aggiungi Azienda</button>
+      <button id="btnImportJSON" class="btn">Importa JSON</button>
+      <button id="btnExportJSON" class="btn">Esporta JSON</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none">
+    </div>
+
+    <h2>Riepilogo Valutazione</h2>
+    <div class="table-wrap">
+      <table id="summaryTable">
+        <thead>
+          <tr>
+            <th>#</th><th>Azienda</th><th>Ticker</th><th>Prezzo Corrente</th>
+            <th>DCF</th><th>EV/EBITDA</th><th>P/E</th><th>EV/Rev</th><th>EV/FCF</th>
+            <th>Media 5 Metodi</th><th>Upside/Downside</th>
+            <th>Revenue (M)</th><th>EBITDA Margin</th><th>WACC</th><th>Terminal g</th>
+            <th>Rating</th><th>Ranking</th><th>Azioni</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+
+    <h2>Football Field — Valuation Ranges</h2>
+    <div id="footballField" class="chart-container"></div>
+
+    <h2>Football Field — % Upside / Downside vs Prezzo Corrente</h2>
+    <div id="footballFieldPct" class="chart-container"></div>
+  </section>
+
+  <!-- ═══════════ MODEL VIEW ═══════════ -->
+  <section id="model" class="view">
+    <div class="toolbar">
+      <select id="companySelect">
+        <option value="">-- Seleziona azienda --</option>
+      </select>
+      <button id="btnSaveModel" class="btn btn-primary">Salva Modello</button>
+      <button id="btnRecalc" class="btn">Ricalcola</button>
+      <button id="btnDeleteCompany" class="btn btn-danger">Elimina</button>
+    </div>
+
+    <!-- ASSUMPTIONS -->
+    <div class="section-card">
+      <h2>Assunzioni Chiave</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Nome Azienda</label><input type="text" id="companyName" placeholder="es. Microsoft Corp."></div>
+        <div class="form-group"><label>Ticker</label><input type="text" id="ticker" placeholder="es. MSFT"></div>
+        <div class="form-group"><label>Valuta</label>
+          <select id="currency"><option value="$">USD ($)</option><option value="€">EUR (€)</option><option value="£">GBP (£)</option></select>
+        </div>
+        <div class="form-group"><label>Revenue FY-1 (M)</label><input type="number" id="revFY0" step="0.1"></div>
+        <div class="form-group"><label>Revenue FY0 (M)</label><input type="number" id="revFY1" step="0.1"></div>
+        <div class="form-group"><label>EBITDA Margin FY-1</label><input type="number" id="ebitdaMarginFY0" step="0.001" placeholder="0.50"></div>
+        <div class="form-group"><label>EBITDA Margin FY0</label><input type="number" id="ebitdaMarginFY1" step="0.001" placeholder="0.53"></div>
+        <div class="form-group"><label>D&amp;A % Revenue</label><input type="number" id="daPercent" step="0.001" placeholder="0.02"></div>
+        <div class="form-group"><label>Tax Rate</label><input type="number" id="taxRate" step="0.001" placeholder="0.25"></div>
+        <div class="form-group"><label>CapEx % Revenue</label><input type="number" id="capexPercent" step="0.001" placeholder="0.05"></div>
+        <div class="form-group"><label>&Delta; NWC % &Delta;Revenue</label><input type="number" id="nwcPercent" step="0.001" placeholder="0.03"></div>
+        <div class="form-group"><label>Finance Income (M)</label><input type="number" id="financeIncome" step="0.1" placeholder="0"></div>
+      </div>
+      <h3>Tassi di Crescita Revenue</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Anno 1</label><input type="number" id="g1" step="0.01" placeholder="0.20"></div>
+        <div class="form-group"><label>Anno 2</label><input type="number" id="g2" step="0.01" placeholder="0.18"></div>
+        <div class="form-group"><label>Anno 3</label><input type="number" id="g3" step="0.01" placeholder="0.15"></div>
+        <div class="form-group"><label>Anno 4</label><input type="number" id="g4" step="0.01" placeholder="0.13"></div>
+        <div class="form-group"><label>Anno 5</label><input type="number" id="g5" step="0.01" placeholder="0.10"></div>
+      </div>
+      <h3>WACC &amp; Terminal Value</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>EBITDA Margin Target LT</label><input type="number" id="ebitdaMarginTarget" step="0.001" placeholder="0.55"></div>
+        <div class="form-group"><label>WACC</label><input type="number" id="wacc" step="0.001" placeholder="0.095"></div>
+        <div class="form-group"><label>Tasso crescita terminale (g)</label><input type="number" id="terminalG" step="0.001" placeholder="0.03"></div>
+      </div>
+      <h3>Dati di Mercato</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Azioni in circolazione (M)</label><input type="number" id="sharesOut" step="0.01"></div>
+        <div class="form-group"><label>Prezzo attuale azione</label><input type="number" id="currentPrice" step="0.01"></div>
+        <div class="form-group"><label>Net Cash / (Debt) (M)</label><input type="number" id="netCash" step="0.1"></div>
+      </div>
+      <h3>Multipli Comparabili (Peer Mediana)</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Peer EV/EBITDA</label><input type="number" id="peerEVEBITDA" step="0.1" placeholder="25"></div>
+        <div class="form-group"><label>Peer P/E</label><input type="number" id="peerPE" step="0.1" placeholder="30"></div>
+        <div class="form-group"><label>Peer EV/Revenue</label><input type="number" id="peerEVRev" step="0.1" placeholder="8"></div>
+        <div class="form-group"><label>Peer EV/FCF</label><input type="number" id="peerEVFCF" step="0.1" placeholder="30"></div>
+        <div class="form-group"><label>Peer PEG Ratio</label><input type="number" id="peerPEG" step="0.1" placeholder="1.5"></div>
+      </div>
+      <h3>Dati P&amp;L Aggiuntivi</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Net Income FY-1 (M)</label><input type="number" id="netIncomeFY0" step="0.1"></div>
+        <div class="form-group"><label>Net Income FY0 (M)</label><input type="number" id="netIncomeFY1" step="0.1"></div>
+        <div class="form-group"><label>FCF Reported FY0 (M)</label><input type="number" id="fcfReported" step="0.1" placeholder="se disponibile"></div>
+      </div>
+    </div>
+
+    <!-- FCF PROJECTIONS -->
+    <div class="section-card">
+      <h2>Proiezioni Free Cash Flow</h2>
+      <div class="table-wrap"><table id="fcfTable"></table></div>
+    </div>
+
+    <!-- TERMINAL VALUE & VALUATION -->
+    <div class="section-card">
+      <h2>Terminal Value &amp; Valutazione</h2>
+      <div id="tvResults" class="results-grid"></div>
+    </div>
+
+    <!-- SENSITIVITY ANALYSIS -->
+    <div class="section-card">
+      <h2>Analisi di Sensibilit&agrave; — Prezzo per Azione</h2>
+      <div class="table-wrap"><table id="sensitivityTable"></table></div>
+    </div>
+
+    <!-- ALL MULTIPLES VALUATION -->
+    <div class="section-card">
+      <h2>Valutazione con Multipli Comparabili</h2>
+      <p class="section-sub">5 metodologie: EV/EBITDA, P/E, EV/Revenue, EV/FCF, PEG Ratio</p>
+      <div class="table-wrap"><table id="multiplesTable"></table></div>
+    </div>
+
+    <!-- EXTENDED METRICS -->
+    <div class="section-card">
+      <h2>Metriche Avanzate</h2>
+      <div id="extendedMetrics" class="results-grid"></div>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="section-card">
+      <h2>Riepilogo Valutazione — Tutti i Metodi</h2>
+      <div id="valuationSummary" class="results-grid"></div>
+    </div>
+
+    <!-- SCENARIO ANALYSIS -->
+    <div class="section-card">
+      <h2>Scenario Analysis</h2>
+      <div class="form-grid" style="margin-bottom:16px">
+        <div class="form-group"><label>Bull Prob.</label><input type="number" id="bullProb" step="0.05" value="0.25"></div>
+        <div class="form-group"><label>Bull WACC Adj.</label><input type="number" id="bullWacc" step="0.005" value="-0.01"></div>
+        <div class="form-group"><label>Bull Growth Adj.</label><input type="number" id="bullGrowth" step="0.005" value="0.005"></div>
+        <div class="form-group"><label>Bear Prob.</label><input type="number" id="bearProb" step="0.05" value="0.25"></div>
+        <div class="form-group"><label>Bear WACC Adj.</label><input type="number" id="bearWacc" step="0.005" value="0.015"></div>
+        <div class="form-group"><label>Bear Growth Adj.</label><input type="number" id="bearGrowth" step="0.005" value="-0.005"></div>
+      </div>
+      <div class="table-wrap"><table id="scenarioTable"></table></div>
+    </div>
+
+    <!-- WACC CALCULATOR -->
+    <div class="section-card">
+      <h2>WACC Calculator (CAPM)</h2>
+      <p class="section-sub">Calcola il WACC tramite Capital Asset Pricing Model</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Risk-Free Rate</label><input type="number" id="riskFreeRate" step="0.001" placeholder="0.04" value="0.04"></div>
+        <div class="form-group"><label>Beta</label><input type="number" id="betaInput" step="0.01" placeholder="1.1" value="1.1"></div>
+        <div class="form-group"><label>Equity Risk Premium</label><input type="number" id="erpInput" step="0.001" placeholder="0.055" value="0.055"></div>
+        <div class="form-group"><label>Cost of Debt (pre-tax)</label><input type="number" id="costDebt" step="0.001" placeholder="0.04" value="0.04"></div>
+        <div class="form-group"><label>Debt / (Debt+Equity)</label><input type="number" id="debtWeight" step="0.01" placeholder="0.15" value="0.15"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button id="btnCalcWACC" class="btn btn-primary">Calcola WACC</button>
+        <button id="btnApplyWACC" class="btn">Applica al Modello</button>
+      </div>
+      <div id="waccResults" class="results-grid" style="margin-top:12px"></div>
+    </div>
+
+    <!-- REVERSE DCF -->
+    <div class="section-card">
+      <h2>Reverse DCF — Crescita Implicita nel Prezzo</h2>
+      <p class="section-sub">Quale tasso di crescita revenue il mercato sta prezzando?</p>
+      <div id="reverseDCFResults" class="results-grid"></div>
+    </div>
+
+    <!-- MONTE CARLO SIMULATION -->
+    <div class="section-card">
+      <h2>Monte Carlo Simulation</h2>
+      <p class="section-sub">5.000 simulazioni con variazione stocastica di WACC, crescita e margini</p>
+      <div class="form-grid" style="margin-bottom:12px">
+        <div class="form-group"><label>Volatilità WACC (σ)</label><input type="number" id="mcWaccVol" step="0.005" value="0.015"></div>
+        <div class="form-group"><label>Volatilità Growth (σ)</label><input type="number" id="mcGrowthVol" step="0.005" value="0.03"></div>
+        <div class="form-group"><label>Volatilità Margini (σ)</label><input type="number" id="mcMarginVol" step="0.005" value="0.03"></div>
+        <div class="form-group"><label>Iterazioni</label><input type="number" id="mcIterations" step="1000" value="5000"></div>
+      </div>
+      <button id="btnMonteCarlo" class="btn btn-primary">Esegui Simulazione</button>
+      <div id="monteCarloResults" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ COMPARABLES VIEW ═══════════ -->
+  <section id="comparables" class="view">
+    <h2>Comparables Analysis — Tutti i Multipli</h2>
+    <p class="section-sub">Confronto multipli impliciti correnti vs peer mediana per ogni azienda</p>
+    <div class="table-wrap"><table id="compTable"></table></div>
+
+    <h2 style="margin-top:24px">Scatter: Crescita vs Multiplo EV/EBITDA</h2>
+    <div id="scatterChart" class="chart-container"></div>
+
+    <h2 style="margin-top:24px">Rule of 40 — Revenue Growth + EBITDA Margin</h2>
+    <div class="table-wrap"><table id="rule40Table"></table></div>
+  </section>
+
+  <!-- ═══════════ RECOMMENDATIONS VIEW ═══════════ -->
+  <section id="recommendations" class="view">
+    <div class="section-card" style="border-left:3px solid var(--accent)">
+      <h2>Metodologia di Analisi</h2>
+      <p class="methodology-text">
+        L'analisi combina <strong>6 dimensioni</strong> per generare un rating composito:
+        <strong>Upside potenziale</strong> (media 5 metodi di valutazione),
+        <strong>Quality Score</strong> (margini, crescita revenue, FCF conversion),
+        <strong>Value Score</strong> (quanto il prezzo corrente e' distante dal fair value),
+        <strong>Growth Score</strong> (CAGR revenue proiettato, espansione margini),
+        <strong>Safety Score</strong> (bilancio, WACC, dispersione delle stime),
+        <strong>Margin of Safety</strong> (distanza dal bear case).
+        Ogni dimensione pesa nel rating finale che determina la raccomandazione BUY / HOLD / SELL.
+      </p>
+    </div>
+
+    <h2>Classifica Investimenti</h2>
+    <div id="rankingCards"></div>
+
+    <h2 style="margin-top:24px">Dettaglio Scoring</h2>
+    <div class="table-wrap"><table id="scoringTable"></table></div>
+
+    <h2 style="margin-top:24px">Portfolio Allocation Suggerita</h2>
+    <div id="portfolioAlloc" class="chart-container"></div>
+
+    <h2 style="margin-top:24px">Radar Chart — Profilo Scoring</h2>
+    <div id="radarChartContainer" class="chart-container"></div>
+
+    <h2 style="margin-top:24px">Analisi Dettagliata per Azienda</h2>
+    <div id="detailedAnalysis"></div>
+  </section>
+</div>
+
+<!-- CHAT FLOATING BUTTON -->
+<button id="chatToggle" class="chat-fab" title="AI Assistant">💬</button>
+
+<!-- CHAT PANEL -->
+<div id="chatPanel" class="chat-panel hidden">
+  <div class="chat-header">
+    <span class="chat-title">🤖 AI Investment Assistant</span>
+    <div style="display:flex;gap:6px;align-items:center">
+      <span id="chatModeLabel" class="chat-mode-badge local">LOCALE</span>
+      <button id="btnExportPDF" class="chat-header-btn" title="Esporta PDF">📄</button>
+      <button id="btnChatSettings" class="chat-header-btn" title="Collega Claude AI">⚙️</button>
+      <button id="btnChatClose" class="chat-header-btn" title="Chiudi">✕</button>
+    </div>
+  </div>
+  <div id="chatApiBar" class="chat-api-bar">
+    <span>📡 Modalità locale — Per risposte AI avanzate con Claude:</span>
+    <button id="btnConnectAI" class="btn btn-primary" style="padding:4px 12px;font-size:12px">Collega Claude AI</button>
+  </div>
+  <div id="chatMessages" class="chat-messages">
+    <div class="chat-msg assistant">
+      <div class="chat-bubble">Ciao! Sono il tuo assistente per l'analisi degli investimenti.<br><br><strong>🔍 Modalità Locale</strong> — Posso analizzare i dati del portfolio:<br>• <strong>"classifica"</strong> — ranking completo<br>• <strong>"NVDA"</strong> — dettaglio titolo<br>• <strong>"confronta NVDA vs MSFT"</strong><br>• <strong>"sottovalutati"</strong> / <strong>"rischi Meta"</strong><br>• <strong>"help"</strong> — tutti i comandi<br><br><strong>🧠 Modalità Claude AI</strong> — Clicca <strong>"Collega Claude AI"</strong> qui sopra per domande libere e analisi avanzate. Serve una API Key da <strong>console.anthropic.com</strong></div>
+    </div>
+  </div>
+  <div class="chat-input-area">
+    <input type="text" id="chatInput" placeholder="Scrivi classifica, un ticker, o una domanda..." autocomplete="off">
+    <button id="btnChatSend" class="btn btn-primary">Invia</button>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div id="apiKeyModal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <h3>🧠 Collega Claude AI</h3>
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;font-size:12px;color:var(--text-dim);line-height:1.7">
+      <strong style="color:var(--text)">Come ottenere la API Key:</strong><br>
+      1. Vai su <strong style="color:var(--accent)">console.anthropic.com</strong><br>
+      2. Crea un account (se non ce l'hai)<br>
+      3. Vai in <strong>Settings → API Keys</strong><br>
+      4. Clicca <strong>"Create Key"</strong> e copiala qui sotto<br>
+      5. Serve un piano a pagamento (anche solo $5 di credito)
+    </div>
+    <div class="form-group" style="margin:12px 0">
+      <label>Anthropic API Key</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:13px;font-family:var(--mono)">
+    </div>
+    <div class="form-group" style="margin:12px 0">
+      <label>Modello</label>
+      <select id="aiModelSelect" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:13px">
+        <option value="claude-sonnet-4-20250514">Claude Sonnet 4 (consigliato)</option>
+        <option value="claude-opus-4-20250514">Claude Opus 4 (più avanzato)</option>
+        <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+      </select>
+    </div>
+    <p style="font-size:11px;color:var(--text-dim);margin:8px 0">🔒 La chiave resta nel tuo browser. Non viene inviata a nessuno tranne Anthropic.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button id="btnModalCancel" class="btn">Annulla</button>
+      <button id="btnModalSave" class="btn btn-primary">Salva e Collega</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=3"></script>
+</body>
+</html>
